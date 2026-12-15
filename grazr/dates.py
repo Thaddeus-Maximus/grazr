@@ -13,9 +13,12 @@ from dateutil import parser as du
 MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec"
 
 # 2026Oct12-0707   (what grazr writes)
-_NEW = re.compile(rf"^(\d{{4}})({MONTHS})(\d{{1,2}})(?:[-_ ]?(\d{{2}}):?(\d{{2}}))?$", re.I)
+# A trailing -2, -3, … is added when that minute's note file already exists; it is a
+# collision suffix, not part of the time, so it must not make the note undated.
+_SUFFIX = r"(?:-\d+)?"
+_NEW = re.compile(rf"^(\d{{4}})({MONTHS})(\d{{1,2}})(?:[-_ ]?(\d{{2}}):?(\d{{2}}))?{_SUFFIX}$", re.I)
 # 12Oct2026-0707   (legacy, also used in `@` and headings: 26mar2026)
-_OLD = re.compile(rf"^(\d{{1,2}})({MONTHS})(\d{{4}})(?:[-_ ]?(\d{{2}}):?(\d{{2}}))?$", re.I)
+_OLD = re.compile(rf"^(\d{{1,2}})({MONTHS})(\d{{4}})(?:[-_ ]?(\d{{2}}):?(\d{{2}}))?{_SUFFIX}$", re.I)
 
 _TIME = re.compile(r"^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?$|^(\d{2})(\d{2})$", re.I)
 

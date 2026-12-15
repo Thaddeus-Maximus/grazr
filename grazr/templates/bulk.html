@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import elink, when_input %}
+{% block title %}Record for animals{% endblock %}
+{% block main %}
+<h1>Record for animals</h1>
+<p class="muted small">One event, applied to the animals you tick. Grazr writes one note with a line per
+  animal, so each one gets the entry on its own timeline. A note is optional and goes after a dash on
+  that animal's line, e.g. <code>[[orange-010]] trimming hooves — hooves were really bad</code>.</p>
+<form method="post" action="/bulk" id="bulkform" data-draft="bulk:{{ herd }}">
+  <div class="panel">
+    <div class="row">
+      <label for="herd" style="margin:0">Herd</label>
+      <select id="herd" name="herd">
+        <option value="">choose…</option>
+        {% for h in herds %}<option value="{{ h.id }}" {% if h.id == herd %}selected{% endif %}>{{ h.id }}</option>{% endfor %}
+      </select>
+      <label for="event" style="margin:0">What did you do?</label>
+      <input id="event" name="event" value="{{ event }}" placeholder="e.g. trimming hooves" required size="30">
+      <label for="tags" style="margin:0">Tags</label><input id="tags" name="tags" value="{{ tags }}" placeholder="vet" size="14">
+      {{ when_input() }}
+    </div>
+  </div>
+
+  <h2>Animals{% if herd %} in {{ elink(herd) }}{% endif %}</h2>
+  {% if not herd %}<p class="muted">Choose a herd above to see its animals.</p>
+  {% elif anonymous %}<p class="muted">{{ herd }} is an anonymous herd: it has a head count but no individual animals.</p>
+  {% elif members %}
+  <table class="bulk-table">
+    <thead><tr><th class="pick"><input type="checkbox" data-check-all="input[name=animal]" title="tick all"></th>
+      <th>Animal</th><th>Name</th><th>Sex</th><th style="width:45%">Note <span class="muted small">(optional)</span></th></tr></thead>
+    <tbody>
+      {% for a in members %}
+      <tr><td class="pick"><input type="checkbox" name="animal" value="{{ a.id }}"></td>
+        <td>{{ elink(a.id) }}</td><td>{{ a.name }}</td><td>{{ a.sex }}</td>
+        <td><input name="note:{{ a.id }}" style="width:100%" placeholder="anything worth remembering about this animal"></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="row" style="margin-top:.8rem">
+    <button class="primary">Record</button>
+    <a class="btn" href="{{ herd|eurl if herd else '/animals' }}" data-draft-cancel="bulk:{{ herd }}">Cancel</a>
+    <span class="muted small">Each ticked animal gets: <code>[[id]] {{ event or "what you did" }} — its note</code></span>
+  </div>
+  {% else %}<p class="muted">No animals in this herd. Move some in from another herd or the animals list.</p>{% endif %}
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+// Switching herds reloads the list. The draft is already saved under this herd's key,
+// so coming back restores exactly what was ticked and typed.
+document.getElementById("herd").addEventListener("change", (e) => {
+  location.href = "/bulk" + (e.target.value ? "?herd=" + encodeURIComponent(e.target.value) : "");
+});
+</script>
+{% endblock %}

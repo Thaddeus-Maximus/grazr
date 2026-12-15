@@ -4,7 +4,7 @@
 {% block head %}{{ map_head() }}{% endblock %}
 {% block main %}
 <h1>Move a herd</h1>
-<form method="post" action="/move" id="moveform">
+<form method="post" action="/move" id="moveform" data-draft="move">
 <div class="cols">
   <div>
     <label for="herd">Herd</label>
@@ -57,7 +57,10 @@
     onPick: (ids) => {
       const id = ids[ids.length - 1];
       const b = boxes().find((x) => x.value === id);
-      if (b) { b.checked = !b.checked; b.scrollIntoView({block: "nearest"}); preview(); }
+      if (b) {
+        b.checked = !b.checked; b.scrollIntoView({block: "nearest"}); preview();
+        b.dispatchEvent(new Event("change", {bubbles: true}));   // draft autosave
+      }
     },
   });
 })();

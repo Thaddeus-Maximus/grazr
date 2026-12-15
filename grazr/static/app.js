@@ -483,6 +483,7 @@ const grazr = (() => {
     let poly = null;
     const sync = () => {
       input.value = poly ? JSON.stringify(poly.getLatLngs()[0].map((p) => [p.lat, p.lng])) : "";
+      input.dispatchEvent(new Event("change", {bubbles: true}));   // draft autosave
       buttons.finish.hidden = !!poly;
       buttons.undo.hidden = !!poly;
     };
@@ -761,6 +762,7 @@ const grazr = (() => {
       ta.value = ta.value.slice(0, ctx.start) + ins + tail;
       const pos = ctx.start + ins.length;
       ta.setSelectionRange(pos, pos);
+      ta.dispatchEvent(new Event("input", {bubbles: true}));   // draft autosave
       items = []; ctx = null; render(); ta.focus();
     }
     let timer = null;
@@ -793,6 +795,7 @@ const grazr = (() => {
       const ins = (pos && ta.value[pos - 1] !== "\n" ? " " : "") + j.embed;
       ta.value = ta.value.slice(0, pos) + ins + ta.value.slice(pos);
       ta.setSelectionRange(pos + ins.length, pos + ins.length);
+      ta.dispatchEvent(new Event("input", {bubbles: true}));   // draft autosave
     }
     ta.addEventListener("paste", (e) => {
       for (const it of e.clipboardData.items) {
@@ -827,6 +830,7 @@ const grazr = (() => {
       const r = await fetch("/api/rename", {method: "POST", body});
       const j = await r.json().catch(() => ({error: `rename failed (${r.status})`}));
       if (j.error) { alert(j.error); return; }
+      drafts.clear("note:" + path);   // the draft belongs to the old file name
       try {
         sessionStorage.setItem("grazr.renamed", `Renamed ${j.old} → ${j.new}: ${j.links} link${j.links === 1 ? "" : "s"}` +
           ` in ${j.files} file${j.files === 1 ? "" : "s"} rewritten. Unlinked mentions in prose are unchanged.`);
@@ -1080,6 +1084,7 @@ const grazr = (() => {
     document.querySelectorAll("[data-check-all]").forEach((box) => {
       box.addEventListener("change", () => {
         document.querySelectorAll(box.dataset.checkAll).forEach((c) => { c.checked = box.checked; });
+        if (box.form) box.form.dispatchEvent(new Event("change"));   // draft autosave, once
       });
     });
   });
@@ -1217,3 +1222,183 @@ const grazr = (() => {
 
   return {restMap, drawMap, measureTool, restColor, fmtDays, onHandChart};
 })();
+
+/* Unsaved-editor drafts. Everything stays in this browser's localStorage: the form
+   autosaves as you type, and a return visit (including Back/Forward) puts it back.
+   A draft also remembers the values the page first showed. If those differ on return —
+   Obsidian saved the file, another tab did, or the page opened with a different prefill —
+   nothing is applied silently: you choose between the draft and the current page.
+   A form opts in with `data-draft="key"`; `data-draft-cancel` links throw it away. */
+const drafts = (() => {
+  const PREFIX = "grazr.draft.";
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  let tab = "tab";
+  try {
+    tab = sessionStorage.getItem("grazr.tab");
+    if (!tab) { tab = Math.random().toString(36).slice(2); sessionStorage.setItem("grazr.tab", tab); }
+  } catch (e) { /* private mode */ }
+
+  const read = (key) => {
+    try { return JSON.parse(localStorage.getItem(PREFIX + key) || "null"); }
+    catch (e) { return null; }
+  };
+  const write = (key, value) => {
+    try { localStorage.setItem(PREFIX + key, JSON.stringify(value)); }
+    catch (e) { /* private mode or full storage */ }
+  };
+  const clear = (key) => { try { localStorage.removeItem(PREFIX + key); } catch (e) { /* private mode */ } };
+
+  /* Going Back (rather than following a link) can mean a failed submit, so a marked
+     draft survives it. Error pages keep it too, so Back can restore the typing. */
+  const backForward = () => {
+    try {
+      const n = performance.getEntriesByType("navigation")[0];
+      return n ? n.type === "back_forward" : performance.navigation.type === 2;
+    } catch (e) { return false; }
+  };
+  function clearSubmitted() {
+    if (document.body.hasAttribute("data-error") || backForward()) return;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith(PREFIX)) continue;
+        let d;
+        try { d = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+        if (d && d.submittedAt) localStorage.removeItem(k);
+      }
+    } catch (e) { /* private mode */ }
+  }
+
+  const field = (el) => el.name && !el.disabled && el.dataset.draftIgnore === undefined &&
+    !["submit", "button", "reset"].includes(el.type);
+  function snapshot(form) {
+    const out = {};
+    for (const el of form.elements) {
+      if (!field(el)) continue;
+      const vals = (out[el.name] ||= []);
+      if ((el.type === "checkbox" || el.type === "radio") && !el.checked) continue;
+      if (el.multiple && el.options) {
+        for (const o of el.options) if (o.selected) vals.push(o.value);
+      } else vals.push(el.value);
+    }
+    return out;
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function apply(form, data, missing) {
+    const by = {};
+    for (const el of form.elements) if (el.name) (by[el.name] ||= []).push(el);
+    for (const [name, vals] of Object.entries(data)) {
+      const els = by[name] || [];
+      if (!els.length) { missing.push(name); continue; }
+      els.forEach((el, i) => {
+        if (!field(el)) return;
+        if (el.type === "checkbox" || el.type === "radio") el.checked = vals.includes(el.value);
+        else if (el.multiple && el.options) {
+          for (const o of el.options) o.selected = vals.includes(o.value);
+        } else if (i < vals.length) el.value = vals[i];
+      });
+    }
+  }
+  const short = (v, n = 160) => {
+    const s = String(v ?? "").replace(/\n/g, " ↵ ");
+    return s.length > n ? s.slice(0, n) + "…" : s;
+  };
+  function diff(base, data) {
+    const names = [...new Set([...Object.keys(base), ...Object.keys(data)])]
+      .filter((k) => !same(base[k] || [], data[k] || []));
+    return names.slice(0, 12).map((k) =>
+      `<div class="draft-line"><b>${esc(k)}</b>` +
+      `<div>on page: <span class="draft-old">${esc(short((base[k] || []).join(" | ")))}</span></div>` +
+      `<div>in draft: <span class="draft-new">${esc(short((data[k] || []).join(" | ")))}</span></div></div>`).join("") +
+      (names.length > 12 ? `<div class="muted small">…and ${names.length - 12} more field(s)</div>` : "");
+  }
+  function banner(form, cls, html, buttons) {
+    const box = document.createElement("div");
+    box.className = "draft-banner " + cls;
+    box.innerHTML = html;
+    if (buttons) {
+      const row = document.createElement("div");
+      row.className = "row";
+      for (const [label, fn, primary] of buttons) {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = label;
+        if (primary) b.className = "primary";
+        b.addEventListener("click", fn);
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+    }
+    form.parentNode.insertBefore(box, form);
+    return box;
+  }
+
+  const wired = new WeakSet();
+  function wire(form, key, state) {
+    if (wired.has(form)) return;
+    wired.add(form);
+    const save = () => {
+      const d = read(key);
+      if (d && d.submittedAt) return;   // don't resurrect a draft after a successful save
+      write(key, {v: 1, base: state.base, data: snapshot(form), at: Date.now(), tab});
+    };
+    let timer = null;
+    form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 200); });
+    form.addEventListener("change", save);   // a select may navigate straight away
+    form.addEventListener("submit", (e) => {
+      setTimeout(() => {                     // after any validation handler has run
+        if (e.defaultPrevented) return;
+        const d = read(key) || {base: state.base};
+        write(key, {...d, data: snapshot(form), submittedAt: Date.now()});
+      }, 0);
+    });
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
+    document.querySelectorAll(`[data-draft-cancel="${CSS.escape(key)}"]`).forEach((a) =>
+      a.addEventListener("click", () => clear(key)));
+  }
+
+  function init() {
+    clearSubmitted();
+    for (const form of document.querySelectorAll("form[data-draft]")) {
+      const key = form.dataset.draft;
+      const base = snapshot(form);
+      let d = read(key);
+      if (d && d.submittedAt && !backForward()) { clear(key); d = null; }
+      if (!d || d.v !== 1) { wire(form, key, {base}); continue; }
+      const state = {base: d.base || base};
+      const conflict = !same(state.base, base);
+      const missing = [];
+      const useDraft = () => {
+        apply(form, d.data, missing);
+        state.base = base;                  // what the page showed is the new baseline
+        wire(form, key, state);
+        write(key, {v: 1, base: base, data: snapshot(form), at: Date.now(), tab});
+        banner(form, "restored", `<b>Draft restored.</b> Saved ${new Date(d.at).toLocaleString()}.` +
+          (missing.length ? ` ${missing.length} field(s) no longer exist on this page.` : ""),
+          [["Discard draft", () => { clear(key); location.reload(); }]]);
+      };
+      if (conflict) {
+        const box = banner(form, "conflict",
+          `<b>This editor has an unsaved draft, but the page changed since it was saved.</b> Nothing was` +
+          ` applied. Choose which version to keep:<div class="draft-compare">${diff(state.base, d.data)}</div>`,
+          [["Use draft", () => { box.remove(); useDraft(); }, true],
+           ["Keep current", () => { box.remove(); clear(key); state.base = base; wire(form, key, state); }],
+           ["Discard draft", () => { box.remove(); clear(key); state.base = base; wire(form, key, state); }]]);
+        wire(form, key, state);
+      } else if (!same(d.data, base)) useDraft();
+      else { clear(key); wire(form, key, state); }
+    }
+    window.addEventListener("storage", (e) => {
+      if (!e.key || !e.key.startsWith(PREFIX) || document.querySelector(".draft-banner.other-tab")) return;
+      let d;
+      try { d = JSON.parse(e.newValue || "null"); } catch (err) { return; }
+      if (!d || d.tab === tab) return;
+      const form = document.querySelector("form[data-draft]");
+      if (!form || PREFIX + form.dataset.draft !== e.key) return;
+      banner(form, "other-tab", `<b>This draft changed in another tab.</b> Reload to pick up that version.`,
+        [["Reload", () => location.reload()]]);
+    });
+  }
+
+  return {read, write, clear, init};
+})();
+drafts.init();

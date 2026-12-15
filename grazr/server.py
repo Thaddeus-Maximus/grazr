@@ -280,6 +280,8 @@ class App:
         ("GET", r"/move", "move"),
         ("POST", r"/move", "move_save"),
         ("POST", r"/move-animals", "move_animals"),
+        ("GET", r"/bulk", "bulk"),
+        ("POST", r"/bulk", "bulk_save"),
         ("GET", r"/create/(?P<etype>[^/]+)", "create"),
         ("POST", r"/create/(?P<etype>[^/]+)", "create_save"),
         ("GET", r"/edit/(?P<eid>[^/]+)", "edit"),
@@ -650,6 +652,56 @@ class App:
         self._note(writes.move_line(animals, [dest], "->", form.get("comment", "")), form)
         self.farm.refresh()
         raise Redirect(form.get("next") or entity_url(dest, "herds"))
+
+    def r_bulk(self, query, **_):
+        """One event applied to individual animals: a tabular page of a herd's members."""
+        f = self.farm
+        herds = [h for h in f.entities("herds") if h["id"] == query.get("herd") or not f.idle(h)]
+        herd = query.get("herd") or (herds[0]["id"] if herds else "")
+        row = f.entity(herd)
+        if row is None or row["type"] != "herds":
+            herd, row = "", None
+        anonymous = bool(row and fields(row).get("anonymous"))
+        members = []
+        if row and not anonymous:
+            for a in f.members(herd):
+                if gone(a) or pedigree_only(a):
+                    continue
+                af = fields(a)
+                members.append({"id": a["id"], "name": af.get("name") or "", "sex": af.get("sex") or ""})
+        when_date = when_time = ""
+        if query.get("when"):
+            dt, approx = self._when({"when": query["when"]})
+            when_date, when_time = dt.strftime("%Y-%m-%d"), "" if approx else dt.strftime("%H:%M")
+        return self.page("bulk.html", herd=herd, herds=herds, members=members, anonymous=anonymous,
+                         event=query.get("event", ""), tags=query.get("tags", ""),
+                         when_date=when_date, when_time=when_time)
+
+    def r_bulk_save(self, form, **_):
+        """Write one note with a line per ticked animal: `[[id]] trimming hooves — note`."""
+        f = self.farm
+        herd = (form.get("herd") or "").strip()
+        row = self._entity(herd, "herds") if herd else None
+        event = (form.get("event") or "").strip()
+        if not event:
+            raise WriteError("say what you did, e.g. trimming hooves")
+        # Only a herd's current, individual animals may be recorded here.
+        allowed = {a["id"] for a in f.members(herd)} if row and not fields(row).get("anonymous") else set()
+        seen, ids = set(), []
+        for aid in form.getlist("animal"):
+            if aid in allowed and aid not in seen:
+                seen.add(aid)
+                ids.append(aid)
+        if not ids:
+            raise WriteError("tick at least one animal")
+        lines = []
+        for aid in ids:
+            note = (form.get("note:" + aid) or "").strip()
+            lines.append(f"{writes.link(aid)} {event}" + (f" — {note}" if note else ""))
+        tags = (form.get("tags") or "").replace(",", " ").split()
+        self._note("\n".join(lines), form, tags)
+        f.refresh()
+        raise Redirect(form.get("next") or entity_url(herd, "herds"))
 
     def r_create(self, etype, query, **_):
         f = self.farm

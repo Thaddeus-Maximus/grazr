@@ -11,7 +11,7 @@
   history</b> (rest and the map use the new shape), which is right for fixing a sloppy outline. If the fence
   really moved, save it under a new name instead (e.g. <b>{{ suggestion }}</b>) to keep the old shape (§4.3).</div>
 {% endif %}
-<form method="post" action="/draw" id="drawform">
+<form method="post" action="/draw" id="drawform" data-draft="draw:{{ e.id or 'new' }}">
 <div class="cols draw-cols">
   <div>
     <p class="muted small wide-only">Keys and mouse actions are listed under the map. Other paddocks show as dashed outlines; corners snap
@@ -34,7 +34,7 @@
     <datalist id="padlist">{% for p in paddocks %}<option value="{{ p }}">{% endfor %}</datalist>
     <input type="hidden" name="perimeter" id="perimeter">
     <div class="row" style="margin-top:1rem"><button class="primary">Save paddock</button>
-      {% if e %}<a href="{{ e.id|eurl }}">Cancel</a>{% endif %}</div>
+      {% if e %}<a href="{{ e.id|eurl }}" data-draft-cancel="draw:{{ e.id }}">Cancel</a>{% endif %}</div>
   </div>
   <div class="draw-map"><div id="map" class="map" data-config='{{ app.map_config()|tojson }}'></div></div>
 </div>
@@ -48,7 +48,9 @@
   const editing = {{ (e.id if e else none)|tojson }};
   const others = data.features.filter((f) => f.properties.kind === "paddock" && f.properties.id !== editing)
     .map((f) => ({id: f.properties.id, pts: f.geometry.coordinates[0].map(([lon, lat]) => [lat, lon])}));
-  const existing = {{ (e.polygon if e and e.polygon else "null")|safe }};
+  // a restored draft has already replaced the hidden input's value
+  const saved = document.getElementById("perimeter").value;
+  const existing = saved ? JSON.parse(saved) : {{ (e.polygon if e and e.polygon else "null")|safe }};
   const btn = (id) => document.getElementById(id);
   grazr.drawMap(btn("map"), btn("perimeter"), existing, others,
                 {undo: btn("undo"), finish: btn("finish"), restart: btn("restart"), gps: btn("gps"), status: btn("gps-status")});

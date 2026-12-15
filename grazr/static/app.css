@@ -130,6 +130,23 @@ img.embed { max-width: 100%; max-height: 320px; border-radius: 6px; display: blo
 .lint td.code { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
 .flash { padding: .6rem .8rem; border-radius: 6px; background: var(--chip); margin-bottom: 1rem; }
 
+/* Unsaved-editor drafts: a quiet "restored" note, and a louder choice when the draft
+   and the file/page disagree (Obsidian saved it, a second tab did, a new prefill). */
+.draft-banner { padding: .6rem .8rem; border-radius: 6px; margin-bottom: 1rem;
+  border: 1px solid var(--line); background: var(--chip); }
+.draft-banner .row { margin-top: .5rem; }
+.draft-banner.restored { border-left: 4px solid var(--accent); }
+.draft-banner.conflict, .draft-banner.other-tab { border-left: 4px solid var(--warn); background: #fff8ec; }
+.draft-compare { margin: .5rem 0 0; display: grid; gap: .4rem; font-size: .85rem; }
+.draft-line { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; }
+.draft-line > div { overflow-wrap: anywhere; }
+.draft-old { color: var(--err); } .draft-new { color: var(--accent); }
+.bulk-table input[type=text], .bulk-table input:not([type]) { min-width: 12rem; }
+@media (max-width: 600px) {
+  .bulk-table th:nth-child(3), .bulk-table td:nth-child(3),
+  .bulk-table th:nth-child(4), .bulk-table td:nth-child(4) { display: none; }
+}
+
 .complete { position: absolute; z-index: 2000; background: var(--panel); border: 1px solid var(--line);
   border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.2); min-width: 12rem; max-height: 16rem; overflow: auto; }
 .complete div { padding: .25rem .6rem; cursor: pointer; }

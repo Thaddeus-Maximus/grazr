@@ -12,6 +12,9 @@ def test_filenames():
     assert parse_filename("11oct2026-1332").dt == datetime(2026, 10, 11, 13, 32)
     s = parse_filename("2026Oct12")
     assert s.dt == datetime(2026, 10, 12, 12, 0) and s.approx
+    # grazr adds -2, -3 … when a note already exists in that minute; still dated
+    assert parse_filename("2026Oct12-0707-2") == REF
+    assert parse_filename("12oct2026-1332-3").dt == datetime(2026, 10, 12, 13, 32)
     assert parse_filename("Sheep Log 2026") is None
 
 

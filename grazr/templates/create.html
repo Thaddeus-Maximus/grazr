@@ -3,7 +3,7 @@
 {% block main %}
 {% set noun = etype[:-1] if etype.endswith("s") else etype %}
 <h1>New {{ noun }}</h1>
-<form method="post" action="/create/{{ etype }}" class="panel" style="max-width:44rem">
+<form method="post" action="/create/{{ etype }}" class="panel" style="max-width:44rem" data-draft="create:{{ etype }}">
   {% if etype == "animals" %}
   <label>Tag</label>
   <div class="row">
@@ -43,15 +43,19 @@
 <script>
 const s = document.getElementById("series");
 if (s) {
-  const sync = () => {
+  const sync = (fill) => {
     const o = s.selectedOptions[0];
-    document.getElementById("number").hidden = !s.value;
+    const number = document.getElementById("number");
+    number.hidden = !s.value;
     document.getElementById("name").hidden = !!s.value;
-    if (s.value) document.getElementById("number").value = o.dataset.next;
+    // don't overwrite a number a restored draft already put there
+    if (fill && s.value && !number.value) number.value = o.dataset.next;
   };
-  s.addEventListener("change", sync);
-  if (s.options.length > 1) s.selectedIndex = 1;
-  sync();
+  s.addEventListener("change", () => sync(true));
+  if (s.options.length > 1 && !drafts.read("create:{{ etype }}")) {
+    s.selectedIndex = 1;
+    sync(true);
+  } else sync(false);
 }
 </script>
 {% endblock %}

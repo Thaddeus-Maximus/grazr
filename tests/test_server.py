@@ -48,7 +48,8 @@ def web(farm):
     "/herds", "/herds?show=all", "/paddocks", "/a/orange-010", "/a/orange-117", "/a/blue-007",
     "/h/Ewe%20Herd", "/h/Hogs", "/p/P3", "/p/South%20Field", "/p/Barn", "/t/sheep",
     "/search?q=corn&exact=0", "/n/notes/2026Oct12-0707.md", "/n/notes/2026Oct12-0707.md?edit=1",
-    "/lint", "/lint?all=1", "/new", "/move", "/move?herd=Hogs", "/create/animals",
+    "/lint", "/lint?all=1", "/new", "/move", "/move?herd=Hogs", "/bulk", "/bulk?herd=Hogs",
+    "/bulk?herd=Ewe%20Herd", "/create/animals",
     "/create/herds", "/edit/orange-010", "/draw", "/draw?id=P3", "/api/map",
     "/api/map?as_of=2026-05-01", "/api/complete?kind=link&q=o%2011", "/api/complete?kind=tag&q=s",
     "/static/app.js", "/static/vendor/leaflet/leaflet.js", "/img?name=gate.png",
@@ -100,6 +101,45 @@ def test_move_animals_creating_herd(web, farm):
                                             "dest": "Weaned", "create": "1"})
     assert status == 303, body
     assert [m["id"] for m in farm.members("Weaned")] == ["orange-010", "orange-011"]
+
+
+def test_bulk_record_writes_one_line_per_animal(web, farm, farm_root):
+    (farm_root / "notes" / "Bulk setup.md").write_text(
+        "@01Dec2026-0800 [[orange-010]], [[orange-117]] -> [[Hospital]]\n", encoding="utf-8")
+    farm.refresh()
+    page = web("/bulk?herd=Hospital")[2]
+    assert 'data-draft="bulk:Hospital"' in page
+    assert 'name="animal" value="orange-010"' in page and 'name="animal" value="orange-117"' in page
+    status, h, body = web("/bulk", {"herd": "Hospital", "event": "trimming hooves",
+                                    "animal": ["orange-010", "orange-117"],
+                                    "note:orange-010": "hooves were really bad",
+                                    "note:orange-117": "", "tags": "vet",
+                                    "when": "2026-10-09T07:30"})
+    assert status == 303, body
+    assert h["Location"] == "/h/Hospital"
+    text = (farm_root / "notes" / "2026Oct09-0730.md").read_text(encoding="utf-8")
+    assert text == ("#vet\n[[orange-010]] trimming hooves — hooves were really bad\n"
+                    "[[orange-117]] trimming hooves\n")
+    assert "[[orange-010]] trimming hooves — hooves were really bad" in \
+        [e["text"] for e in farm.timeline("orange-010")]
+    # only the herd's own animals, and at least one tick, and an event
+    assert web("/bulk", {"herd": "Hospital", "event": "x"})[0] == 400
+    assert web("/bulk", {"herd": "Hospital", "event": "x", "animal": ["blue-007"]})[0] == 400
+    assert web("/bulk", {"herd": "Hogs", "event": "x", "animal": ["orange-010"]})[0] == 400
+    assert web("/bulk", {"herd": "Hospital"})[0] == 400
+
+
+def test_editors_opt_into_drafts(web):
+    for path, key in [("/new", 'data-draft="new-note"'),
+                      ("/n/notes/2026Apr01-0800.md?edit=1", 'data-draft="note:notes/2026Apr01-0800.md"'),
+                      ("/edit/orange-010", 'data-draft="props:orange-010"'),
+                      ("/create/animals", 'data-draft="create:animals"'),
+                      ("/move", 'data-draft="move"'),
+                      ("/h/Ewe%20Herd", 'data-draft="move-animals:Ewe Herd"'),
+                      ("/animals", 'data-draft="move-animals:list"')]:
+        assert key in web(path)[2], path
+    # an error page is marked so a failed submit keeps its draft for browser Back
+    assert "data-error" in web("/new", {"text": "x", "when": "the day after the storm"})[2]
 
 
 def test_create_and_edit_animal(web, farm, farm_root):
@@ -162,6 +202,20 @@ def test_backdated_note(web, farm, farm_root):
     assert h["Location"] == "/n/notes/2025Dec15-0800.md"
     assert (farm_root / "notes" / "2025Dec15-0800.md").read_text(encoding="utf-8") == "[[Ewe Herd]] -> [[P3]]\n"
     assert farm.q1("SELECT ts FROM moves WHERE path='notes/2025Dec15-0800.md'")["ts"] == "2025-12-15T08:00"
+
+
+def test_second_note_in_the_same_minute_is_still_dated(web, farm, farm_root):
+    # writes.new_note() adds -2 on a filename collision; that suffix must not make the
+    # note undated (an undated move would be ignored by the index).
+    web("/create/herds", {"name": "Cull Ewes"})
+    first = web("/new", {"text": "[[Ewe Herd]] fed hay", "when": "2026-05-01T07:30"})
+    second = web("/new", {"text": "[[Cull Ewes]] -> [[P3]]", "when": "2026-05-01T07:30"})
+    assert first[0] == second[0] == 303
+    assert second[1]["Location"] == "/n/notes/2026May01-0730-2.md"
+    row = farm.q1("SELECT ts FROM entries WHERE path='notes/2026May01-0730-2.md'")
+    assert row["ts"] == "2026-05-01T07:30"
+    # and its move is derived: an undated move would be ignored, leaving Cull Ewes off the map
+    assert [o["paddock"] for o in farm.occupying(herd="Cull Ewes")] == ["P3"]
 
 
 def test_backdated_note_date_only_is_approximate(web, farm, farm_root):
@@ -316,7 +370,7 @@ def test_editing_an_items_file_returns_to_the_item(web):
     view = web("/n/animals/orange-010.md")[2]
     assert 'href="/a/orange-010">Back to orange-010</a>' in view
     edit = web("/n/animals/orange-010.md?edit=1")[2]
-    assert 'href="/a/orange-010">Cancel</a>' in edit
+    assert 'href="/a/orange-010" data-draft-cancel="note:animals/orange-010.md">Cancel</a>' in edit
     status, h, _ = web("/n/animals/orange-010.md", {"text": "---\nsex: ewe\n---\nnice\n", "name": "orange-010"})
     assert status == 303 and h["Location"] == "/a/orange-010"
     status, h, _ = web("/n/herds/Hogs.md", {"text": "pigs\n", "name": "Pigs"})   # renamed: the new page

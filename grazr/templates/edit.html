@@ -4,7 +4,7 @@
 <h1>{{ e.id }} <span class="muted">properties</span></h1>
 <p class="muted small">Only the frontmatter is rewritten; the rest of {{ e.path }} is kept, even if Obsidian changed it.
   Links are written <code>[[like this]]</code>. An empty value removes the field.</p>
-<form method="post" action="/edit/{{ e.id|q }}" class="panel" style="max-width:52rem">
+<form method="post" action="/edit/{{ e.id|q }}" class="panel" style="max-width:52rem" data-draft="props:{{ e.id }}">
   <div class="kv" id="kv">
     {% for k, v in props.items() %}
     <input name="key" value="{{ k }}" readonly>
@@ -18,7 +18,7 @@
   <datalist id="fieldnames">{% for k in field_names %}{% if k not in props %}<option value="{{ k }}">{% endif %}{% endfor %}</datalist>
   <div class="row" style="margin-top:.8rem">
     <button class="primary">Save</button>
-    <a href="{{ e.id|eurl }}">Cancel</a>
+    <a href="{{ e.id|eurl }}" data-draft-cancel="props:{{ e.id }}">Cancel</a>
     <a style="margin-left:auto" href="/n/{{ e.path|q }}?edit=1">Edit the whole file</a>
   </div>
 </form>

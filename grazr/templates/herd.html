@@ -9,6 +9,7 @@
   {% if paddocks %}<span>on {% for o in paddocks %}{{ elink(o.paddock) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
   <div class="actions">
     <a class="btn primary" href="/move?herd={{ e.id|q }}">Move herd</a>
+    {% if not e.anonymous %}<a class="btn" href="/bulk?herd={{ e.id|q }}">Record for animals</a>{% endif %}
     <a class="btn" href="/new?text={{ ('[[' ~ e.id ~ ']] ')|q }}">+ Note</a>
     <a class="btn" href="/edit/{{ e.id|q }}">Edit properties</a>
   </div>
@@ -19,7 +20,7 @@
 
     {% if e.anonymous %}
     <h2>Head count</h2>
-    <form method="post" action="/new" class="row no-print">
+    <form method="post" action="/new" class="row no-print" data-draft="headcount:{{ e.id }}">
       <input type="hidden" name="next" value="/h/{{ e.id|q }}">
       <input name="text" placeholder="[[{{ e.id }}]] = 12   or   [[{{ e.id }}]] -1 died" size="34" value="[[{{ e.id }}]] ">
       <button>Record</button>
@@ -30,7 +31,7 @@
     {% else %}
     <h2>Members</h2>
     {% if members %}
-    <form method="post" action="/move-animals">
+    <form method="post" action="/move-animals" data-draft="move-animals:{{ e.id }}">
       <input type="hidden" name="next" value="/h/{{ e.id|q }}">
       <table>
         <tr><th class="pick"><input type="checkbox" data-check-all="input[name=animal]" title="all"></th><th>Animal</th><th>Name</th><th>Sex</th><th>Since</th></tr>
