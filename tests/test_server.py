@@ -101,6 +101,9 @@ def test_move_animals_creating_herd(web, farm):
                                             "dest": "Weaned", "create": "1"})
     assert status == 303, body
     assert [m["id"] for m in farm.members("Weaned")] == ["orange-010", "orange-011"]
+    # the same link validation as the bulk form: no invented animal IDs
+    assert web("/move-animals", {"animal": ["ghost"], "dest": "Weaned", "create": "1"})[0] == 400
+    assert web("/move-animals", {"dest": "Weaned"})[0] == 400
 
 
 def test_bulk_record_writes_one_line_per_animal(web, farm, farm_root):
@@ -143,7 +146,12 @@ def test_editors_opt_into_drafts(web):
     assert 'data-draft-kind="file"' in web("/edit/orange-010")[2]
     assert 'data-draft-kind="file"' not in web("/new")[2]
     # an error page is marked so a failed submit keeps its draft for browser Back
-    assert "data-error" in web("/new", {"text": "x", "when": "the day after the storm"})[2]
+    error = web("/new", {"text": "x", "when": "the day after the storm"})[2]
+    assert "data-error" in error and 'href="/">go to the map' in error
+    # cleanup: list state lives in the URL, bulk notes are editors, create defaults to untagged
+    assert "grazr.cols" not in web("/animals")[2]
+    assert "grazr.editor(ta)" in web("/bulk?herd=Ewe%20Herd")[2]
+    assert "selectedIndex = 1" not in web("/create/animals")[2]
 
 
 def test_create_and_edit_animal(web, farm, farm_root):

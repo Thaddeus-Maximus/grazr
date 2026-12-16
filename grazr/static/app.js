@@ -850,14 +850,15 @@ const grazr = (() => {
      A cell's data-sort, else its text, decides: blanks last, then numbers ("1,029 ft"),
      dates (2025-04-19 or 24MAR2024), then text in natural order (orange-9 < orange-10).
      The choice lives in the page's `sort` input and URL, so filters and reloads keep it. */
-  const MONTHS = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MONTH_NUM = Object.fromEntries(MONTHS.map((m, i) => [m.toLowerCase(), i + 1]));
   function sortValue(td) {
     const s = (td.dataset.sort !== undefined ? td.dataset.sort : td.textContent).trim();
     if (!s) return null;
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return {t: 1, v: s};
     const d = s.match(/^(\d{1,2})\s*([A-Za-z]{3})[A-Za-z]*\s*(\d{4})$/);
-    if (d && MONTHS[d[2].toLowerCase()]) {
-      return {t: 1, v: `${d[3]}-${String(MONTHS[d[2].toLowerCase()]).padStart(2, "0")}-${d[1].padStart(2, "0")}`};
+    if (d && MONTH_NUM[d[2].toLowerCase()]) {
+      return {t: 1, v: `${d[3]}-${String(MONTH_NUM[d[2].toLowerCase()]).padStart(2, "0")}-${d[1].padStart(2, "0")}`};
     }
     const n = s.match(/^[~≈]?(-?[\d,]*\.?\d+)(?![\d-])/);
     if (n) return {t: 0, v: parseFloat(n[1].replace(/,/g, ""))};
@@ -1100,8 +1101,7 @@ const grazr = (() => {
     return out;
   }
   const DAY = 864e5;
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const shortDate = (t, year) => { const d = new Date(t); return `${d.getDate()} ${MON[d.getMonth()]}${year ? " " + d.getFullYear() : ""}`; };
+  const shortDate = (t, year) => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()]}${year ? " " + d.getFullYear() : ""}`; };
   function niceStep(span, n) {
     const raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
     return [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw);
@@ -1220,7 +1220,7 @@ const grazr = (() => {
     new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; draw(); } }).observe(el);
   }
 
-  return {restMap, drawMap, measureTool, restColor, fmtDays, onHandChart};
+  return {restMap, drawMap, measureTool, restColor, fmtDays, onHandChart, editor};
 })();
 
 /* Unsaved-editor drafts. Everything stays in this browser's localStorage: the form

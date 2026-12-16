@@ -305,7 +305,9 @@ An entry's time comes from the first of these that applies:
    being rewritten.
 4. **The filename**, in either form: `YYYYMMMDD-HHmm` (e.g. `2026Oct12-0707`) or
    the legacy `DDMonYYYY-HHMM` (e.g. `11Oct2026-1332`). Case doesn't matter, and
-   the time part is optional.
+   the time part is optional. A trailing collision suffix added by grazr when two
+   notes share a minute (`2026Oct12-0707-2`) is ignored, so both notes keep the
+   same timestamp and are ordered by path and line.
 5. Otherwise the entry is **undated**. It is still searchable, but it is missing
    from timelines and moves, and it gets a lint warning.
 

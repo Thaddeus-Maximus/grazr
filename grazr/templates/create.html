@@ -52,10 +52,8 @@ if (s) {
     if (fill && s.value && !number.value) number.value = o.dataset.next;
   };
   s.addEventListener("change", () => sync(true));
-  if (s.options.length > 1 && !drafts.read("create:{{ etype }}")) {
-    s.selectedIndex = 1;
-    sync(true);
-  } else sync(false);
+  // "untagged (give it a name)" stays selected unless the user picks a series
+  sync(false);
 }
 </script>
 {% endblock %}

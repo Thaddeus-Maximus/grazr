@@ -141,7 +141,7 @@ img.embed { max-width: 100%; max-height: 320px; border-radius: 6px; display: blo
 .draft-line { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .4rem .6rem; }
 .draft-line > div { overflow-wrap: anywhere; }
 .draft-old { color: var(--err); } .draft-new { color: var(--accent); }
-.bulk-table input[type=text], .bulk-table input:not([type]) { min-width: 12rem; }
+.bulk-table textarea { min-width: 12rem; min-height: 2.4em; resize: vertical; }
 @media (max-width: 600px) {
   .bulk-table th:nth-child(3), .bulk-table td:nth-child(3),
   .bulk-table th:nth-child(4), .bulk-table td:nth-child(4) { display: none; }

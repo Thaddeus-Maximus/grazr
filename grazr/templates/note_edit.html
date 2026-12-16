@@ -3,7 +3,8 @@
 {% block title %}Edit {{ path }}{% endblock %}
 {% block main %}
 <h1>{{ path }}</h1>
-<p class="muted small">Raw text. If Obsidian saves this file too, the last save wins.</p>
+<p class="muted small">Raw text. If Obsidian changed this file while your draft was open, you'll
+  be asked which version to keep before anything is applied.</p>
 <form method="post" action="/n/{{ path|q }}" data-draft="note:{{ path }}" data-draft-kind="file">
   {% set stem = path.rsplit("/", 1)[-1][:-3] %}
   <div class="row" style="margin-bottom:.5rem">

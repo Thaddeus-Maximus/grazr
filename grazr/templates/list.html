@@ -1,22 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import elink, when_input, breed_bar %}
 {% block title %}{{ etype|capitalize }}{% endblock %}
-{% block head %}
-<script>
-// columns are remembered in this browser, per list: a URL that names them saves them,
-// one that doesn't (a nav link, "clear") gets the saved ones back
-(() => {
-  const store = "grazr.cols.{{ etype }}", url = new URL(location.href);
-  try {
-    if (url.searchParams.has("cols")) localStorage.setItem(store, url.searchParams.get("cols"));
-    else {
-      const saved = localStorage.getItem(store);
-      if (saved !== null) { url.searchParams.set("cols", saved); location.replace(url); }
-    }
-  } catch (e) { /* storage blocked: the default columns */ }
-})();
-</script>
-{% endblock %}
+{# List view state — columns, sort and filters — lives in the URL only, so links are
+   shareable and Back/Forward restores exactly what was on screen. #}
 {% block main %}
 <div class="titlebar">
   <h1>{{ etype|capitalize }}</h1><span class="muted">{{ rows|length }} shown</span>

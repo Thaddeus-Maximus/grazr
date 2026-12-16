@@ -32,7 +32,7 @@
       {% for a in members %}
       <tr><td class="pick"><input type="checkbox" name="animal" value="{{ a.id }}"></td>
         <td>{{ elink(a.id) }}</td><td>{{ a.name }}</td><td>{{ a.sex }}</td>
-        <td><input name="note:{{ a.id }}" style="width:100%" placeholder="anything worth remembering about this animal"></td></tr>
+        <td><textarea name="note:{{ a.id }}" rows="1" placeholder="anything worth remembering about this animal"></textarea></td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -46,6 +46,8 @@
 {% endblock %}
 {% block scripts %}
 <script>
+// Each animal's note is a small editor too: [[link]] and #tag completion, paste/drop photos.
+document.querySelectorAll(".bulk-table textarea").forEach((ta) => grazr.editor(ta));
 // Switching herds reloads the list. The draft is already saved under this herd's key,
 // so coming back restores exactly what was ticked and typed.
 document.getElementById("herd").addEventListener("change", (e) => {

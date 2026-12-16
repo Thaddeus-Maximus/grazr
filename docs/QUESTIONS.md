@@ -85,7 +85,10 @@ jug never closes, and the jug stays red until Hospital is dissolved.
 - c) Leave as is: you dissolve or move the herd yourself
 - Rec: b
 
-**Answer:** b
+**Answer:** b originally, superseded by D-8 (2026-10-13): when a herd's last animal
+leaves (or an anonymous herd's head count reaches zero) its occupancies close at that
+moment, so it goes idle. The `empty-occupying` warning in `derive.py` stays only as a
+fallback for an occupancy that has no animals for some other reason.
 
 ### Q9. Merging anonymous herds (§5.3)
 A merge moves "the head count for anonymous herds", but `head` is a single

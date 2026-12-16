@@ -589,6 +589,11 @@ class App:
             raise WriteError(f"can't read the time {raw!r}; try e.g. 15 Dec 2025, 2025-12-15 8:00 or yesterday 6pm")
         return s.dt, s.approx
 
+    def _when_prefill(self, raw: str) -> tuple[str, str]:
+        """`?when=` free text → (date input value, optional time input value)."""
+        dt, approx = self._when({"when": raw})
+        return dt.strftime("%Y-%m-%d"), "" if approx else dt.strftime("%H:%M")
+
     def _note(self, text: str, form, tags=()) -> str:
         when, approx = self._when(form)
         return writes.new_note(self.farm.root, self.farm.config, text, tags, when, approx)
@@ -605,10 +610,9 @@ class App:
         f = self.farm
         chips = [h["id"] for h in f.entities("herds") if not f.idle(h)]
         chips += [r["id"] for r in f.entities("feeds")] if "feeds" in f.config.types else []
-        when_date = when_time = ""
-        if query.get("when"):       # `?when=` prefills the picker (free text, as a note line takes)
-            dt, approx = self._when({"when": query["when"]})
-            when_date, when_time = dt.strftime("%Y-%m-%d"), "" if approx else dt.strftime("%H:%M")
+        when_date, when_time = ("", "")      # `?when=` prefills the picker (free text, as a note line takes)
+        if query.get("when"):
+            when_date, when_time = self._when_prefill(query["when"])
         return self.page("new_note.html", text=query.get("text", ""), tags=query.get("tags", ""),
                          when_date=when_date, when_time=when_time, chips=chips)
 
@@ -640,7 +644,13 @@ class App:
         raise Redirect(entity_url(herds[0], "herds") if len(herds) == 1 else "/")
 
     def r_move_animals(self, form, **_):
-        animals = form.getlist("animal")
+        animals = list(dict.fromkeys(a for a in form.getlist("animal") if a))
+        if not animals:
+            raise WriteError("tick at least one animal")
+        for aid in animals:
+            row = self.farm.entity(aid)
+            if row is None or row["type"] != "animals":
+                raise WriteError(f"{aid!r} is not an animal")
         dest = (form.get("dest") or "").strip()
         if not dest:
             raise WriteError("pick a destination herd")
@@ -669,10 +679,7 @@ class App:
                     continue
                 af = fields(a)
                 members.append({"id": a["id"], "name": af.get("name") or "", "sex": af.get("sex") or ""})
-        when_date = when_time = ""
-        if query.get("when"):
-            dt, approx = self._when({"when": query["when"]})
-            when_date, when_time = dt.strftime("%Y-%m-%d"), "" if approx else dt.strftime("%H:%M")
+        when_date, when_time = self._when_prefill(query["when"]) if query.get("when") else ("", "")
         return self.page("bulk.html", herd=herd, herds=herds, members=members, anonymous=anonymous,
                          event=query.get("event", ""), tags=query.get("tags", ""),
                          when_date=when_date, when_time=when_time)
