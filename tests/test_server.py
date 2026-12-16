@@ -138,6 +138,10 @@ def test_editors_opt_into_drafts(web):
                       ("/h/Ewe%20Herd", 'data-draft="move-animals:Ewe Herd"'),
                       ("/animals", 'data-draft="move-animals:list"')]:
         assert key in web(path)[2], path
+    # conflict choice is only for editors backed by a file that Obsidian could change
+    assert 'data-draft-kind="file"' in web("/n/notes/2026Apr01-0800.md?edit=1")[2]
+    assert 'data-draft-kind="file"' in web("/edit/orange-010")[2]
+    assert 'data-draft-kind="file"' not in web("/new")[2]
     # an error page is marked so a failed submit keeps its draft for browser Back
     assert "data-error" in web("/new", {"text": "x", "when": "the day after the storm"})[2]
 

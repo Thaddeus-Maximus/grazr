@@ -110,6 +110,19 @@ def test_bad_moves(farm, farm_root):
     assert codes == {(1, "move-types"), (2, "move-unknown"), (3, "move-after-left")}
 
 
+def test_backdated_stop_before_a_rate_cancels_it(farm, farm_root):
+    # "we stopped on the 5th" written after "started on the 10th" must still apply.
+    (farm_root / "feeds").mkdir(exist_ok=True)
+    (farm_root / "feeds" / "Hay.md").write_text("---\nsizes: {bale: 50}\n---\n", encoding="utf-8")
+    (farm_root / "notes" / "Feed log.md").write_text(
+        "@10Oct2026-0800 Started feeding 1 bale [[Hay]] per day to [[Ewe Herd]]\n"
+        "@05Oct2026-0800 Stopped feeding [[Hay]] to [[Ewe Herd]]\n", encoding="utf-8")
+    farm.refresh()
+    ledger = farm.feed_ledger("Hay")
+    assert not [e for e in ledger if e.get("daily")]
+    assert farm.feed_status("Hay")["per_day"] is None
+
+
 def test_exit_statement_ends_membership(farm, farm_root):
     (farm_root / "notes" / "2026Oct13-0900.md").write_text(
         "[[orange-010]] died of bloat, 40 lb\n", encoding="utf-8")

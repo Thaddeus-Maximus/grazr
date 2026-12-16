@@ -4,7 +4,7 @@
 <h1>{{ e.id }} <span class="muted">properties</span></h1>
 <p class="muted small">Only the frontmatter is rewritten; the rest of {{ e.path }} is kept, even if Obsidian changed it.
   Links are written <code>[[like this]]</code>. An empty value removes the field.</p>
-<form method="post" action="/edit/{{ e.id|q }}" class="panel" style="max-width:52rem" data-draft="props:{{ e.id }}">
+<form method="post" action="/edit/{{ e.id|q }}" class="panel" style="max-width:52rem" data-draft="props:{{ e.id }}" data-draft-kind="file">
   <div class="kv" id="kv">
     {% for k, v in props.items() %}
     <input name="key" value="{{ k }}" readonly>

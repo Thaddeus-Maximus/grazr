@@ -1282,7 +1282,11 @@ const drafts = (() => {
     }
     return out;
   }
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /* Compare field values, not their DOM order: sorted lists can reorder checkboxes. */
+  const same = (a, b) => {
+    const norm = (o) => Object.keys(o).sort().map((k) => [k, [...(o[k] || [])].sort()]);
+    return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+  };
   function apply(form, data, missing) {
     const by = {};
     for (const el of form.elements) if (el.name) (by[el.name] ||= []).push(el);
@@ -1365,7 +1369,9 @@ const drafts = (() => {
       if (d && d.submittedAt && !backForward()) { clear(key); d = null; }
       if (!d || d.v !== 1) { wire(form, key, {base}); continue; }
       const state = {base: d.base || base};
-      const conflict = !same(state.base, base);
+      // Only a file-backed editor has a "current file" that could have changed under us.
+      // On other forms the page's own defaults are just prefill, not a competing version.
+      const conflict = form.dataset.draftKind === "file" && !same(state.base, base);
       const missing = [];
       const useDraft = () => {
         apply(form, d.data, missing);

@@ -232,6 +232,13 @@ class Farm:
                 self.q("SELECT * FROM feed_events WHERE feed=? ORDER BY ts IS NULL, ts, path, line", feed)]
         dated, undated = [r for r in rows if r["ts"]], [r for r in rows if not r["ts"]]
         events, active = [], {}            # herds → the rate row running for them
+        stops = [r for r in dated if r["kind"] == "stop"]
+
+        def stopped_before(key, at):
+            """A stop written earlier than a rate (e.g. backdated) still cancels it:
+            otherwise the rate, processed at its own time, would run forever."""
+            return any(datetime.strptime(s["ts"], TS) <= at and
+                       (not s["herds"] or set(s["herds"]) & set(key)) for s in stops)
 
         def run(rate, end, last=False):    # its daily feedings up to `end`
             t = datetime.strptime(rate["ts"], TS)
@@ -247,7 +254,7 @@ class Farm:
             ends = [k for k in active if k == key or (r["kind"] == "stop" and (not key or set(k) & set(key)))]
             for k in ends:
                 run(active.pop(k), at)
-            if r["kind"] == "rate" and r["lb"] > 0:
+            if r["kind"] == "rate" and r["lb"] > 0 and not stopped_before(key, at):
                 active[key] = r
         for rate in active.values():
             rate["active"] = True
